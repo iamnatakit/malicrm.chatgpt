@@ -21,9 +21,10 @@ final class DeliveryWorker {
    if(!filter_var($base,FILTER_VALIDATE_URL)||parse_url($base,PHP_URL_SCHEME)!=='https')throw new \RuntimeException('HTTPS mail base required');
    $token=bin2hex(random_bytes(32));
    $q=$this->db->prepare("UPDATE email_jobs SET state='sending',claimed_at=UTC_TIMESTAMP(),unsubscribe_hash=? WHERE tenant_id=? AND id=?");$q->execute([hash('sha256',$token),$r['tenant_id'],$r['id']]);
+   $message=(new OutboundMessage($this->db))->prepare($r,$base,$token,getenv('MAIL_OPEN_TRACKING_ENABLED')==='1');
    $this->db->commit();
   }catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
-  try{$ok=$this->transport->send($r['email'],$r['subject'],$r['body']."\n\nUnsubscribe: ".$base.'/mail/unsubscribe/'.$token,$r['sender_email']);}
+  try{$ok=$this->transport->send($r['email'],$r['subject'],$message['plain'],$r['sender_email'],$message['html'],$message['message_id']);}
   catch(\Throwable){$this->finish($r,'failed','transport_exception');return true;}
   $this->finish($r,$ok?'accepted':'failed',$ok?null:'transport_rejected');return true;
  }
