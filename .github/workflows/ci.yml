@@ -1,0 +1,28 @@
+name: Foundation CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, intl
+      - run: find backend -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php backend/tests/ownership.php
+      - run: composer validate --no-check-publish
+        working-directory: backend
+      - run: composer install --no-interaction --prefer-dist
+        working-directory: backend
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -v
+        working-directory: ai-service
