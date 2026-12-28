@@ -1,0 +1,15 @@
+{
+  "name": "malicrm/backend",
+  "type": "project",
+  "require": {
+    "php": "^8.4",
+    "symfony/framework-bundle": "7.4.*",
+    "symfony/security-bundle": "7.4.*",
+    "doctrine/orm": "^3.3"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\": "src/"
+    }
+  }
+}

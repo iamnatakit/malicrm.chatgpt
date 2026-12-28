@@ -1,0 +1,3 @@
+CREATE TABLE tenants (id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, name VARCHAR(255) NOT NULL) ENGINE=InnoDB;
+CREATE TABLE customers (id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, tenant_id BIGINT UNSIGNED NOT NULL, email VARCHAR(255) NOT NULL, UNIQUE KEY uq_customer (tenant_id,id), UNIQUE KEY uq_email (tenant_id,email), FOREIGN KEY (tenant_id) REFERENCES tenants(id)) ENGINE=InnoDB;
+CREATE TABLE customer_profiles (tenant_id BIGINT UNSIGNED NOT NULL, customer_id BIGINT UNSIGNED NOT NULL, full_name VARCHAR(255) NOT NULL, PRIMARY KEY (tenant_id,customer_id), FOREIGN KEY (tenant_id,customer_id) REFERENCES customers(tenant_id,id)) ENGINE=InnoDB;

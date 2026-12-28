@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+/vendor/
+/backend/vendor/
+/backend/var/
+/node_modules/
+**/node_modules/
+**/__pycache__/
+*.pem
+*.key
+*.sql.gz
+/backups/
