@@ -8,7 +8,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./database/001_identity.sql:/docker-entrypoint-initdb.d/001_identity.sql:ro
+      - ./database:/docker-entrypoint-initdb.d:ro
   redis:
     image: redis:7
   backend:
@@ -16,6 +16,9 @@ services:
     environment:
       APP_SECRET: ${APP_SECRET:?required}
       APP_ENV: prod
+      DATABASE_DSN: mysql:host=mysql;dbname=malicrm;charset=utf8mb4
+      DATABASE_USER: malicrm
+      DATABASE_PASSWORD: ${MYSQL_PASSWORD:?required}
     ports:
       - "127.0.0.1:8080:8080"
 volumes:
