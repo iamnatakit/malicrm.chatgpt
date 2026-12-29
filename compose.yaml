@@ -8,14 +8,25 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./database:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
   redis:
     image: redis:7
   backend:
     build: ./backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./database:/database:ro
     environment:
       APP_SECRET: ${APP_SECRET:?required}
       APP_ENV: prod
+      MIGRATION_DIR: /database
+      MAIL_DELIVERY_ENABLED: "0"
       DATABASE_DSN: mysql:host=mysql;dbname=malicrm;charset=utf8mb4
       DATABASE_USER: malicrm
       DATABASE_PASSWORD: ${MYSQL_PASSWORD:?required}

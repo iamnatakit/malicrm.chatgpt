@@ -29,6 +29,6 @@ final class DeliveryWorker {
   $this->finish($r,$ok?'accepted':'failed',$ok?null:'transport_rejected');return true;
  }
  private function finish(array $r,string $state,?string $code):void{
-  $q=$this->db->prepare('UPDATE email_jobs SET state=?,failure_code=?,finished_at=UTC_TIMESTAMP() WHERE tenant_id=? AND id=?');$q->execute([$state,$code,$r['tenant_id'],$r['id']]);
+  $q=$this->db->prepare('UPDATE email_jobs SET state=?,failure_code=?,finished_at=UTC_TIMESTAMP() WHERE tenant_id=? AND id=? AND state IN (\'queued\',\'sending\')');$q->execute([$state,$code,$r['tenant_id'],$r['id']]);
  }
 }

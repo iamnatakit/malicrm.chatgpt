@@ -11,9 +11,9 @@ final class WorkflowAdminController {
  public function handle(Request $r,string $action):JsonResponse {
   if(!preg_match('/^Bearer ([a-f0-9]{64})$/D',$r->headers->get('Authorization',''),$m))return new JsonResponse(['error'=>'unauthorized'],401);
   $db=new PDO(getenv('DATABASE_DSN'),getenv('DATABASE_USER'),getenv('DATABASE_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
-  $q=$db->prepare('SELECT a.id,a.tenant_id,a.role FROM accounts a JOIN access_tokens t ON t.account_id=a.id WHERE t.token_hash=? AND t.expires_at>UTC_TIMESTAMP() AND a.enabled=1');$q->execute([hash('sha256',$m[1])]);$a=$q->fetch(PDO::FETCH_ASSOC);
+  $auth=new \App\Security\AuthService($db);$a=$auth->actor($r->headers->get('Authorization',''));
   if(!$a)return new JsonResponse(['error'=>'unauthorized'],401);
-  if($a['role']!=='staff')return new JsonResponse(['error'=>'forbidden'],403);
+  if(!$auth->permits($a,$r->isMethod('GET')?'workflow.read':'workflow.manage'))return new JsonResponse(['error'=>'forbidden'],403);
   $admin=new WorkflowAdmin($db);$tenant=(string)$a['tenant_id'];
   if($r->isMethod('GET')&&in_array($action,['runs','segments'],true))return new JsonResponse($action==='runs'?$admin->runs($tenant):$admin->segments($tenant),200,['Cache-Control'=>'no-store']);
   if($r->isMethod('POST')&&in_array($action,['retry','cancel'],true)){

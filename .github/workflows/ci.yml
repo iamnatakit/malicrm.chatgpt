@@ -5,6 +5,29 @@ permissions:
 jobs:
   php:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-root
+          MYSQL_DATABASE: malicrm
+          MYSQL_USER: malicrm
+          MYSQL_PASSWORD: ci-only-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost --silent"
+          --health-interval=5s --health-timeout=3s --health-retries=20
+    env:
+      DATABASE_DSN: mysql:host=127.0.0.1;port=3306;dbname=malicrm;charset=utf8mb4
+      DATABASE_USER: malicrm
+      DATABASE_PASSWORD: ci-only-password
+      TEST_DSN: mysql:host=127.0.0.1;port=3306;dbname=malicrm;charset=utf8mb4
+      TEST_DB_USER: malicrm
+      TEST_DB_PASSWORD: ci-only-password
+      APP_ENV: prod
+      APP_SECRET: ci-only-development-secret-not-for-production
+      MAIL_DELIVERY_ENABLED: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -12,11 +35,28 @@ jobs:
           php-version: '8.4'
           extensions: pdo_mysql, intl
       - run: find backend -name '*.php' -print0 | xargs -0 -n1 php -l
-      - run: php backend/tests/ownership.php
+      - run: |
+          for test in ownership followup segment mail-render; do php "backend/tests/$test.php" || exit 1; done
       - run: composer validate --no-check-publish
         working-directory: backend
       - run: composer install --no-interaction --prefer-dist
         working-directory: backend
+      - name: Fresh migration and repeat
+        run: |
+          php backend/bin/migrate.php
+          php backend/bin/migrate.php
+      - name: MySQL integration
+        run: |
+          php backend/tests/crm_integration.php
+          php backend/tests/auth_integration.php
+      - name: Development HTTP smoke
+        run: |
+          php -S 127.0.0.1:8080 -t backend/public backend/public/router.php > /tmp/mali-http.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true; cat /tmp/mali-http.log' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8080/health
+          curl --fail http://127.0.0.1:8080/ready
+          curl --fail http://127.0.0.1:8080/workflows.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/customers)" = 401
   python:
     runs-on: ubuntu-latest
     steps:

@@ -6,4 +6,4 @@ WORKDIR /app
 COPY . .
 RUN composer install --no-interaction --no-dev
 EXPOSE 8080
-CMD ["php","-S","0.0.0.0:8080","-t","public","public/index.php"]
+CMD ["php","-S","0.0.0.0:8080","-t","public","public/router.php"]
