@@ -88,9 +88,11 @@ final class CrmCoreRepository {
     public function convert(string $tenant,string $actor,string $id):array {
         self::id($id);$this->db->beginTransaction();
         try {
+            $policy=new \App\Saas\Policy($this->db);$policy->lock($tenant);
             $lead=$this->row($tenant,'leads',$id,true);
             if($lead['status']==='converted'&&$lead['customer_id']!==null){$this->db->commit();return ['lead_id'=>$id,'customer_id'=>$lead['customer_id'],'already_converted'=>true];}
             if($lead['status']!=='qualified'||!is_string($lead['email'])||!filter_var($lead['email'],FILTER_VALIDATE_EMAIL))throw new CrmFailure(409,'Qualified lead with valid email required');
+            $q=$this->db->prepare('SELECT id FROM customers WHERE tenant_id=? AND email=? FOR UPDATE');$q->execute([$tenant,$lead['email']]);if(!$q->fetchColumn())$policy->capacity($tenant,'customer');
             // Existing customer identity is preserved; duplicate email in the same tenant is reused.
             $q=$this->db->prepare('INSERT INTO customers(tenant_id,email) VALUES (?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)');$q->execute([$tenant,$lead['email']]);$customer=$this->db->lastInsertId();
             $q=$this->db->prepare('INSERT INTO customer_profiles(tenant_id,customer_id,full_name) VALUES (?,?,?) ON DUPLICATE KEY UPDATE full_name=customer_profiles.full_name');$q->execute([$tenant,$customer,$lead['name']]);

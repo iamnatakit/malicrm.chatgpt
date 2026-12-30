@@ -18,9 +18,10 @@ final class AccountAdminRepository {
     private function grants(string $id):array {
         $q=$this->db->prepare('SELECT permission FROM account_permissions WHERE account_id=? ORDER BY permission');$q->execute([$id]);return $q->fetchAll(PDO::FETCH_COLUMN);
     }
+    private function platformAdmin(string $id):bool {$q=$this->db->prepare('SELECT 1 FROM platform_admins WHERE account_id=?');$q->execute([$id]);return (bool)$q->fetchColumn();}
     private function publicRow(array $r):array {
         $r['id']=(string)$r['id'];$r['customer_id']=isset($r['customer_id'])?(string)$r['customer_id']:null;
-        $r['enabled']=(bool)$r['enabled'];$r['permissions']=$this->grants($r['id']);$r['protected']=in_array('users.manage',$r['permissions'],true);return $r;
+        $r['enabled']=(bool)$r['enabled'];$r['permissions']=$this->grants($r['id']);$r['protected']=in_array('users.manage',$r['permissions'],true)||$this->platformAdmin($r['id']);return $r;
     }
     public function list(string $tenant,string $after):array {
         CrmCoreRepository::id($after,true);
@@ -35,7 +36,7 @@ final class AccountAdminRepository {
         CrmCoreRepository::id($id);
         $q=$this->db->prepare('SELECT id,email,role,customer_id,enabled FROM accounts WHERE tenant_id=? AND id=? FOR UPDATE');
         $q->execute([$tenant,$id]);$r=$q->fetch(PDO::FETCH_ASSOC);if(!$r)throw new CrmFailure(404,'Account not found');
-        if($id===$actor||in_array('users.manage',$this->grants($id),true))throw new CrmFailure(403,'Administrator accounts are managed by trusted CLI only');
+        if($id===$actor||in_array('users.manage',$this->grants($id),true)||$this->platformAdmin($id))throw new CrmFailure(403,'Administrator accounts are managed by trusted CLI only');
         return $r;
     }
     private function setGrants(string $id,array $permissions):void {
@@ -53,6 +54,7 @@ final class AccountAdminRepository {
         if($role==='customer'){if($permissions)throw new CrmFailure(400,'Customer cannot receive staff permissions');$customer=CrmCoreRepository::id($b['customer_id']??null);}
         $this->db->beginTransaction();
         try {
+            (new \App\Saas\Policy($this->db))->capacity($tenant,'user');
             $this->lockActor($tenant,$actor);
             if($customer!==null){
                 $q=$this->db->prepare('SELECT email FROM customers WHERE tenant_id=? AND id=? FOR UPDATE');$q->execute([$tenant,$customer]);$email=$q->fetchColumn();

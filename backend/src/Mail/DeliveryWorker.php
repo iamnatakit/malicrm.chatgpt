@@ -10,6 +10,7 @@ final class DeliveryWorker {
   try {
    $r=$this->db->query("SELECT j.*,c.email,m.sender_email,m.hourly_limit FROM email_jobs j JOIN customers c ON c.tenant_id=j.tenant_id AND c.id=j.customer_id JOIN tenant_mail_settings m ON m.tenant_id=j.tenant_id AND m.enabled=1 AND m.verified=1 WHERE j.state='queued' AND j.due_at<=UTC_TIMESTAMP() ORDER BY j.due_at,j.id LIMIT 1 FOR UPDATE SKIP LOCKED")->fetch(PDO::FETCH_ASSOC);
    if(!$r){$this->db->commit();return false;}
+   if(!(new \App\Saas\Policy($this->db))->allowed((string)$r['tenant_id'],'marketing')){$this->finish($r,'cancelled','subscription_unavailable');$this->db->commit();return true;}
    $q=$this->db->prepare("SELECT (SELECT granted FROM consent_events WHERE tenant_id=? AND customer_id=? AND purpose='email_marketing' ORDER BY id DESC LIMIT 1)=1 AND NOT EXISTS(SELECT 1 FROM marketing_suppressions WHERE tenant_id=? AND customer_id=?)");
    $q->execute([$r['tenant_id'],$r['customer_id'],$r['tenant_id'],$r['customer_id']]);
    if((int)$q->fetchColumn()!==1){$this->finish($r,'cancelled','consent_or_suppression');$this->db->commit();return true;}

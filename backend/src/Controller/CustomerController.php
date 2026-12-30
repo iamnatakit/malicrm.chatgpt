@@ -27,10 +27,12 @@ final class CustomerController {
         if(!is_array($b)||array_diff(array_keys($b),['email','full_name'])||!is_string($b['email']??null)||strlen($b['email'])>255||!filter_var($b['email'],FILTER_VALIDATE_EMAIL)||!is_string($b['full_name']??null)||trim($b['full_name'])===''||strlen($b['full_name'])>255)return $this->response(['error'=>'invalid input'],400);
         $db->beginTransaction();
         try {
+            (new \App\Saas\Policy($db))->capacity((string)$tenant,'customer');
             $q=$db->prepare('INSERT INTO customers(tenant_id,email) VALUES (?,?)');$q->execute([$tenant,$b['email']]);$id=$db->lastInsertId();
             $q=$db->prepare('INSERT INTO customer_profiles(tenant_id,customer_id,full_name) VALUES (?,?,?)');$q->execute([$tenant,$id,$b['full_name']]);
             $db->commit();return $this->response(['id'=>$id],201);
         }catch(\PDOException $e){$db->rollBack();if(($e->errorInfo[1]??null)===1062)return $this->response(['error'=>'duplicate customer'],409);throw $e;}
+        catch(\App\Repository\CrmFailure $e){$db->rollBack();return $this->response(['error'=>$e->getMessage()],$e->status);}
         catch(\Throwable $e){$db->rollBack();throw $e;}
     }
     #[Route('/api/customers/{id}',methods:['GET','PATCH'],requirements:['id'=>'[0-9]{1,20}'])]

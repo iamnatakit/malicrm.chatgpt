@@ -3,17 +3,18 @@ declare(strict_types=1);
 namespace App\Security;
 use PDO;
 final class AuthService {
-    public const PERMISSIONS=['crm.read','crm.write','marketing.manage','workflow.read','workflow.manage','mail.read','users.manage','inbox.manage','commerce.manage','ai.use','ai.manage'];
+    public const PERMISSIONS=['crm.read','crm.write','marketing.manage','workflow.read','workflow.manage','mail.read','users.manage','inbox.manage','commerce.manage','ai.use','ai.manage','billing.read'];
     public function __construct(private PDO $db) {}
     public function actor(string $authorization): ?array {
         if(!preg_match('/^Bearer ([a-f0-9]{64})$/D',$authorization,$m)) return null;
         $q=$this->db->prepare('SELECT a.id,a.tenant_id,a.customer_id,a.role FROM accounts a JOIN access_tokens t ON t.account_id=a.id WHERE t.token_hash=? AND t.expires_at>UTC_TIMESTAMP() AND a.enabled=1');
-        $q->execute([hash('sha256',$m[1])]);return $q->fetch(PDO::FETCH_ASSOC) ?: null;
+        $q->execute([hash('sha256',$m[1])]);$a=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$a||($a['role']==='customer'&&!(new \App\Saas\Policy($this->db))->allowed((string)$a['tenant_id'])))return null;return $a;
     }
     public function permits(array $actor,string $permission): bool {
         if($actor['role']!=='staff'||!in_array($permission,self::PERMISSIONS,true)) return false;
         $q=$this->db->prepare('SELECT 1 FROM account_permissions p JOIN accounts a ON a.id=p.account_id WHERE a.id=? AND a.tenant_id=? AND a.enabled=1 AND p.permission=?');
-        $q->execute([$actor['id'],$actor['tenant_id'],$permission]);return (bool)$q->fetchColumn();
+        $q->execute([$actor['id'],$actor['tenant_id'],$permission]);return (bool)$q->fetchColumn()&&(new \App\Saas\Policy($this->db))->permission((string)$actor['tenant_id'],$permission);
     }
     private function consume(string $key,int $limit): bool {
         $secret=(string)getenv('APP_SECRET');

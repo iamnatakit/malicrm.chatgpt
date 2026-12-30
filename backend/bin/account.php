@@ -12,9 +12,10 @@ if($action==='create' && $argc===6) {
     if(!ctype_digit($tenant)||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>255||!in_array($role,['staff','customer'],true)||($role==='customer'&&!ctype_digit($customer))||($role==='staff'&&$customer!=='-')) exit(2);
     $password=rtrim((string)fgets(STDIN),"\r\n");
     if(strlen($password)<12||strlen($password)>72) throw new InvalidArgumentException('Password must contain 12–72 bytes');
+    $db->beginTransaction();try{(new \App\Saas\Policy($db))->capacity($tenant,'user');
     $q=$db->prepare('INSERT INTO accounts(tenant_id,email,role,customer_id,password_hash) VALUES (?,?,?,?,?)');
     $q->execute([$tenant,$email,$role,$role==='customer'?$customer:null,password_hash($password,PASSWORD_DEFAULT)]);
-    echo $db->lastInsertId().PHP_EOL;
+    $id=$db->lastInsertId();$db->commit();echo $id.PHP_EOL;}catch(Throwable $e){$db->rollBack();throw $e;}
 } elseif($action==='reset' && $argc===4 && ctype_digit($argv[2]) && ctype_digit($argv[3])) {
     $password=rtrim((string)fgets(STDIN),"\r\n");
     if(strlen($password)<12||strlen($password)>72)throw new InvalidArgumentException('Password must contain 12–72 bytes');

@@ -30,6 +30,7 @@ final class AiMockRepository {
     public function simulate(string $t,string $a,array $b):array {
         $this->fields($b,['message']);$message=$this->text($b['message']??null,2000);
         $this->consume($t,$a);
+        $this->tx(fn()=>(new \App\Saas\Policy($this->db))->meter($t,'ai'));
         $docs=$this->rows('SELECT id,title,body FROM ai_knowledge WHERE tenant_id=? AND published=1 ORDER BY id DESC LIMIT 40',[$t]);
         $r=(new MockClient())->invoke($message,$docs);
         return $this->tx(function()use($t,$a,$r,$message){

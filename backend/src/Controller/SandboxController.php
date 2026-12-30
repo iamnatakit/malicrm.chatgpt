@@ -24,7 +24,7 @@ final class SandboxController {
         return $this->response(function()use($r,$permission,$f){
             $db=Connection::open();$auth=new AuthService($db);$a=$auth->actor($r->headers->get('Authorization',''));
             if(!$a)throw new CrmFailure(401,'Unauthorized');
-            if($permission==='customer'){if($a['role']!=='customer'||$a['customer_id']===null)throw new CrmFailure(403,'Forbidden');}
+            if($permission==='customer'){if($a['role']!=='customer'||$a['customer_id']===null||!(new \App\Saas\Policy($db))->allowed((string)$a['tenant_id'],'inbox'))throw new CrmFailure(403,'Forbidden');}
             elseif(!$auth->permits($a,$permission))throw new CrmFailure(403,'Forbidden');
             return $f(new SandboxRepository($db),(string)$a['tenant_id'],(string)$a['id'],$permission==='customer'?(string)$a['customer_id']:null);
         },$status);
@@ -50,7 +50,7 @@ final class SandboxController {
             $keys=json_decode((string)getenv('MALI_SANDBOX_WEBHOOK_KEYS'),true);$key=$keys[$tenant.':'.$channel]??null;
             $ts=$r->headers->get('X-Mali-Timestamp','');$sig=$r->headers->get('X-Mali-Signature','');
             if(!is_string($key)||strlen($key)<32||!preg_match('/^[0-9]{10}$/D',$ts)||abs(time()-(int)$ts)>300||!preg_match('/^[a-f0-9]{64}$/D',$sig)||!hash_equals(hash_hmac('sha256',$tenant."\n".$channel."\n".$ts."\n".$raw,$key),$sig))throw new CrmFailure(401,'Invalid signature');
-            return (new SandboxRepository(Connection::open()))->ingest($tenant,$channel,$this->body($r));
+            $db=Connection::open();(new \App\Saas\Policy($db))->requireFeature($tenant,'inbox');return (new SandboxRepository($db))->ingest($tenant,$channel,$this->body($r));
         });
     }
     #[Route('/api/sandbox/commerce/{kind}',methods:['GET','POST'],requirements:['kind'=>'products|orders|analytics'])]

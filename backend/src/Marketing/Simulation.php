@@ -132,13 +132,15 @@ final class Simulation {
     }
     public function tick(string $t,?string $actor,string $id):array {
         return $this->tx(function()use($t,$actor,$id){
+            $policy=new \App\Saas\Policy($this->db);$policy->lock($t);$policy->requireFeature($t,'marketing');
             $c=$this->campaign($t,$id,true);
             if($c['status']!=='active')throw new CrmFailure(409,'Campaign not active');
             $n=$c['trigger_kind']==='lead_converted'?$this->enrollBatch($t,$c):0;
             $rows=$this->query("SELECT id,customer_id,next_step FROM marketing_journeys WHERE tenant_id=? AND campaign_id=? AND state='pending' AND due_at<=UTC_TIMESTAMP() ORDER BY due_at,id LIMIT 100 FOR UPDATE",[$t,$id])->fetchAll(PDO::FETCH_ASSOC);
-            $simulated=0;$blocked=0;
+            $simulated=0;$blocked=0;$quotaReached=false;
             foreach($rows as $j){
                 $reason=$this->eligibility($t,(string)$j['customer_id']);$step=(int)$j['next_step'];
+                if(!$reason){try{$policy->meter($t,'email');}catch(CrmFailure $e){if($e->status!==429)throw $e;$quotaReached=true;break;}}
                 $this->query('INSERT INTO marketing_simulation_events(tenant_id,journey_id,step_no,outcome,reason) VALUES (?,?,?,?,?)',[$t,$j['id'],$step,$reason?'blocked':'simulated',$reason]);
                 if($reason){$blocked++;$this->query("UPDATE marketing_journeys SET state='blocked',reason=? WHERE tenant_id=? AND id=?",[$reason,$t,$j['id']]);continue;}
                 $simulated++;
@@ -147,7 +149,7 @@ final class Simulation {
                 else $this->query('UPDATE marketing_journeys SET next_step=?,due_at=TIMESTAMPADD(MINUTE,?,UTC_TIMESTAMP()) WHERE tenant_id=? AND id=?',[$step+1,(int)$delay,$t,$j['id']]);
             }
             if($actor!==null||$n||$rows)$this->audit($t,$id,$actor,'tick');
-            return ['enrolled'=>$n,'simulated'=>$simulated,'blocked'=>$blocked,'mode'=>'simulation'];
+            return ['enrolled'=>$n,'simulated'=>$simulated,'blocked'=>$blocked,'quota_reached'=>$quotaReached,'mode'=>'simulation'];
         });
     }
     public function cancel(string $t,string $actor,string $id,string $journey):array {
