@@ -3,6 +3,7 @@ declare(strict_types=1);
 use App\Database\Connection;
 use App\Security\AuthService;
 if(PHP_SAPI!=='cli')exit(1);
+require __DIR__.'/../config/hosting.php';
 require __DIR__.'/../vendor/autoload.php';
 $db=Connection::open();
 $action=$argv[1]??'';

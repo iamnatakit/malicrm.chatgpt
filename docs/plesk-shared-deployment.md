@@ -1,0 +1,18 @@
+# MALICRM.COM — Shared Plesk deployment baseline
+
+Target is ordinary PHP hosting, not VPS or containers. Assumptions to verify with the actual hosting provider: PHP 8.4 (both web and CLI), PDO MySQL, intl, mbstring (or Symfony polyfill), session/JSON and PHP putenv support if using local configuration; MySQL 8.4-compatible database with migration privileges; Apache rewrite or equivalent Plesk routing and Authorization header forwarding; ability to set a document root and run migrations once. MariaDB, older PHP/MySQL and provider-specific proxy rules have not been certified. PHP-only runtime avoids Node.js, Python, Redis, Docker, shell execution and persistent workers.
+
+## Deployment layout
+- Keep the project outside public access, with web document root set to backend/public. Do NOT set the root to the repository, backend, config, or vendor. If the plan cannot use a safe document root, stop and consult the provider.
+- Upload the runtime backend (including Composer vendor built against PHP 8.4 on a trusted build machine), database SQL migrations outside the document root. No Python files or node/npm build needed. Composer can execute on build host, not at runtime on Plesk. The project does not yet have a committed composer.lock; create a reviewed reproducible build before production.
+- Create separate staging domain/database. Configure database credentials and randomly generated APP_SECRET in environment; alternatively copy backend/config/hosting.example.php to backend/config/hosting.local.php (ignored by Git) outside the document root, readable only by the hosting account. Real environment variables take precedence. Never upload credentials to public or Git. If putenv is disabled, use hosting-managed environment configuration instead.
+- Point APP_ENV to prod. Preserve MAIL_DELIVERY_ENABLED=0, MAIL_OPEN_TRACKING_ENABLED=0, MALI_SANDBOX_WEBHOOK_ENABLED=0. Set AI_MOCK_DRIVER=php (also the default). Do not provision AI_MOCK_URL or AI_MOCK_INTERNAL_KEY. All AI mock features run within PHP with no external API or provider cost.
+- Use the provider's PHP 8.4 CLI / Plesk scheduled PHP task to execute backend/bin/migrate.php once (database directory defaults to project/database). Back up and follow legacy migration instructions if importing an existing schema; never run a destructive reset. If no supported CLI/task access, coordinate a safe migration with the provider; do not expose a public migration endpoint.
+- Apache .htaccess routes non-file paths to index.php and forwards bearer authorization. Verify it actually works under the provider's proxy/Apache setup; Nginx-only deployments require an equivalent operator configuration. Do not use PHP development server or router.php as production entry point.
+- Verify /health, /ready, authenticated CRM, AI Studio and API authorization; check document root denies access to config, migrations and vendor. Set HTTPS, secure file access and backups. No actual hosting access or test has been performed in this phase.
+
+## Scheduled jobs
+Marketing simulation is optional and manually runnable from its UI. Plesk scheduled PHP tasks, if supported, may run trusted CLI commands at an appropriate interval, with staging-only data. No Redis worker, always-on Python process or supervisor. Leave real mail workers disabled until delivery provider and consent flow are separately reviewed.
+
+## Optional research
+Python sources and Docker Compose research profile remain available to developers, never required on Shared Plesk. CI explicitly tests the PHP-only path and separately tests the research adapter. Do not infer that CI validates the actual provider configuration.

@@ -56,11 +56,18 @@ jobs:
           php backend/tests/portal_admin_integration.php
           php backend/tests/marketing_simulation_integration.php
           php backend/tests/omnichannel_sandbox_integration.php
+      - name: PHP-only AI integration (Shared Plesk)
+        env:
+          AI_MOCK_DRIVER: php
+        run: |
+          php backend/tests/ai_native.php
+          php backend/tests/ai_mock_integration.php
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: AI mock HTTP integration
+      - name: Optional Python research adapter integration
         env:
+          AI_MOCK_DRIVER: python-http
           AI_MOCK_URL: http://127.0.0.1:8090/simulate
           AI_MOCK_INTERNAL_KEY: ci-only-mock-key-at-least-32-characters
         run: |

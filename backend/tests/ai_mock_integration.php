@@ -36,6 +36,10 @@ result($c->simulate(req('POST',$staff,['message'=>'price','tenant_id'=>$b])),400
 check(count(result($c->collection(req('GET',$other),'runs'),200)['items'])===0,'run isolation');
 check(result($c->collection(req('GET',$staff),'analytics'),200)['actual_cost_usd']==='0.00000000','actual cost');
 check((int)sql('SELECT COUNT(*) FROM ai_usage')->fetchColumn()===$actual,'mock wrote real billing');
-$old=getenv('AI_MOCK_URL');putenv('AI_MOCK_URL=http://example.invalid/simulate');result($c->simulate(req('POST',$staff,['message'=>'price'])),503);putenv('AI_MOCK_URL='.$old);
+$old=getenv('AI_MOCK_URL');$driver=getenv('AI_MOCK_DRIVER') ?: 'php';
+putenv('AI_MOCK_URL=http://example.invalid/simulate');
+if($driver==='python-http')result($c->simulate(req('POST',$staff,['message'=>'price'])),503);
+else result($c->simulate(req('POST',$staff,['message'=>'price'])),201); // no HTTP dependency
+$old===false?putenv('AI_MOCK_URL'):putenv('AI_MOCK_URL='.$old);
 sql('UPDATE auth_rate_limits SET attempts=60 WHERE bucket=?',[hash('sha256','ai-mock:'.$a.':'.$actor)]);result($c->simulate(req('POST',$staff,['message'=>'price'])),429);
 echo "AI mock integration: internal service, RBAC, tenant/draft isolation, guarded retrieval, handoff, usage and rate limit passed\n";

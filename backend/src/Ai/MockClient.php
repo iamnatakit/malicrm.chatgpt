@@ -4,6 +4,10 @@ namespace App\Ai;
 use App\Repository\CrmFailure;
 final class MockClient {
     public function invoke(string $message,array $docs):array {
+        // PHP is the deployable default. Python is an explicit research-only adapter.
+        $driver=getenv('AI_MOCK_DRIVER') ?: 'php';
+        if($driver==='php')return (new NativeMockEngine())->invoke($message,$docs);
+        if($driver!=='python-http')throw new CrmFailure(503,'Unsupported mock driver');
         $url=(string)getenv('AI_MOCK_URL');$key=(string)getenv('AI_MOCK_INTERNAL_KEY');
         // Operator-only endpoint. Never accept a URL or authorization from the request.
         if(!preg_match('#^http://(?:ai-service|127\.0\.0\.1):[0-9]{1,5}/simulate$#D',$url)||strlen($key)<32||preg_match('/[\r\n]/',$key))throw new CrmFailure(503,'Mock AI unavailable');

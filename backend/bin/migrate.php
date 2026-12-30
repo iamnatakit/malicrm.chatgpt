@@ -2,6 +2,7 @@
 declare(strict_types=1);
 use App\Database\Connection;
 if (PHP_SAPI !== 'cli') exit(1);
+require __DIR__.'/../config/hosting.php';
 require __DIR__.'/../vendor/autoload.php';
 $db=Connection::open();
 $dir=getenv('MIGRATION_DIR') ?: __DIR__.'/../../database';
