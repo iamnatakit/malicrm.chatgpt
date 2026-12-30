@@ -41,6 +41,17 @@ jobs:
         working-directory: backend
       - run: composer install --no-interaction --prefer-dist
         working-directory: backend
+      - name: Phase 9 read-only staging preflight before migrations
+        env:
+          MAIL_OPEN_TRACKING_ENABLED: "0"
+          MALI_SANDBOX_WEBHOOK_ENABLED: "0"
+          AI_MOCK_DRIVER: php
+          MALI_REQUIRE_PRIVILEGED_MFA: "1"
+        run: |
+          php backend/bin/staging-preflight.php --before malicrm
+          if php backend/bin/staging-preflight.php --before wrong_database; then exit 1; fi
+          if MAIL_DELIVERY_ENABLED=1 php backend/bin/staging-preflight.php --before malicrm; then exit 1; fi
+          if php backend/bin/staging-preflight.php --after malicrm; then exit 1; fi
       - name: Migration 001-018, upgrade 019 and repeat
         run: |
           mkdir -p /tmp/mali-schema-018
@@ -48,6 +59,13 @@ jobs:
           MIGRATION_DIR=/tmp/mali-schema-018 php backend/bin/migrate.php
           php backend/bin/migrate.php
           php backend/bin/migrate.php
+      - name: Phase 9 read-only staging preflight after migrations
+        env:
+          MAIL_OPEN_TRACKING_ENABLED: "0"
+          MALI_SANDBOX_WEBHOOK_ENABLED: "0"
+          AI_MOCK_DRIVER: php
+          MALI_REQUIRE_PRIVILEGED_MFA: "1"
+        run: php backend/bin/staging-preflight.php --after malicrm
       - name: MySQL integration
         run: |
           php backend/tests/crm_integration.php
@@ -127,7 +145,7 @@ jobs:
           mkdir -p /tmp/mali-release/backend /tmp/mali-release/docs dist
           cp -a backend/{bin,config,public,src,vendor,composer.json,composer.lock} /tmp/mali-release/backend/
           cp -a database /tmp/mali-release/
-          cp docs/{plesk-shared-deployment,r1-phase8-enterprise}.md /tmp/mali-release/docs/
+          cp docs/{plesk-shared-deployment,r1-phase8-enterprise,r1-phase9-staging-runbook}.md docs/r1-phase9-uat-cases.csv /tmp/mali-release/docs/
           cp README.md LICENSE /tmp/mali-release/
           rm -f /tmp/mali-release/backend/bin/issue-token.php /tmp/mali-release/backend/public/router.php
           test ! -e /tmp/mali-release/backend/config/hosting.local.php
@@ -135,11 +153,11 @@ jobs:
           test -f /tmp/mali-release/backend/vendor/autoload.php
           printf '%s\n' "$GITHUB_SHA" > /tmp/mali-release/BUILD_COMMIT.txt
           (cd /tmp/mali-release && find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/mali-manifest && cp /tmp/mali-manifest SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt >/dev/null)
-          (cd /tmp/mali-release && zip -qr "$GITHUB_WORKSPACE/dist/MALICRM-Phase8-Plesk.zip" .)
-          (cd dist && sha256sum MALICRM-Phase8-Plesk.zip > MALICRM-Phase8-Plesk.zip.sha256)
+          (cd /tmp/mali-release && zip -qr "$GITHUB_WORKSPACE/dist/MALICRM-Phase9-Plesk.zip" .)
+          (cd dist && sha256sum MALICRM-Phase9-Plesk.zip > MALICRM-Phase9-Plesk.zip.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: MALICRM-Phase8-Plesk
+          name: MALICRM-Phase9-Plesk
           path: dist/
           retention-days: 30
           if-no-files-found: error

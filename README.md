@@ -9,3 +9,5 @@ Public source repository; never commit credentials or customer data. No license 
 Initial SQL and authorization policy are reference scaffolding, not a complete CRM. See docs/architecture.md.
 
 Phase 8 readiness candidate: [enterprise controls, staging UAT and deployment package](docs/r1-phase8-enterprise.md). PHP-only production target; actual Plesk staging validation and release approval remain pending.
+
+Phase 9: [Shared Plesk staging runbook](docs/r1-phase9-staging-runbook.md) · [UAT case matrix](docs/r1-phase9-uat-cases.csv). CI prepares the staging ZIP; no hosting deployment or live integration.
