@@ -49,6 +49,7 @@ jobs:
         run: |
           php backend/tests/crm_integration.php
           php backend/tests/auth_integration.php
+          php backend/tests/crm_core_integration.php
       - name: Development HTTP smoke
         run: |
           php -S 127.0.0.1:8080 -t backend/public backend/public/router.php > /tmp/mali-http.log 2>&1 &
@@ -56,6 +57,10 @@ jobs:
           curl --retry 10 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8080/health
           curl --fail http://127.0.0.1:8080/ready
           curl --fail http://127.0.0.1:8080/workflows.html
+          curl --fail http://127.0.0.1:8080/crm.html
+          curl --fail http://127.0.0.1:8080/crm.js
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/crm/dashboard)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/crm/leads)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/customers)" = 401
   python:
     runs-on: ubuntu-latest

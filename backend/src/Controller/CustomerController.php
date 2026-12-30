@@ -20,6 +20,7 @@ final class CustomerController {
             if(!is_string($after)||!preg_match('/^[0-9]{1,20}$/D',$after))return $this->response(['error'=>'invalid cursor'],400);
             $q=$db->prepare('SELECT c.id,c.email,p.full_name FROM customers c LEFT JOIN customer_profiles p ON p.tenant_id=c.tenant_id AND p.customer_id=c.id WHERE c.tenant_id=? AND c.id>? ORDER BY c.id LIMIT 100');
             $q->execute([$tenant,$after]);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
+            foreach($rows as &$row)$row['id']=(string)$row['id'];unset($row);
             return $this->response(['items'=>$rows,'next_cursor'=>count($rows)===100?(string)end($rows)['id']:null]);
         }
         $b=json_decode($r->getContent(),true);
@@ -44,6 +45,6 @@ final class CustomerController {
             $q=$db->prepare('UPDATE customer_profiles SET full_name=? WHERE tenant_id=? AND customer_id=?');$q->execute([$b['full_name'],$tenant,$id]);
         }
         $q=$db->prepare('SELECT c.id,c.email,p.full_name FROM customers c JOIN customer_profiles p ON p.tenant_id=c.tenant_id AND p.customer_id=c.id WHERE c.tenant_id=? AND c.id=?');$q->execute([$tenant,$id]);
-        $row=$q->fetch(PDO::FETCH_ASSOC);return $this->response($row?:['error'=>'not found'],$row?200:404);
+        $row=$q->fetch(PDO::FETCH_ASSOC);if($row)$row['id']=(string)$row['id'];return $this->response($row?:['error'=>'not found'],$row?200:404);
     }
 }

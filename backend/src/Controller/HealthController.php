@@ -7,7 +7,7 @@ final class HealthController {
     public function ready(): JsonResponse {
         try {
             $db=\App\Database\Connection::open();
-            $q=$db->query("SELECT COUNT(*) FROM schema_migrations WHERE version='012_r1_hardening.sql' AND state='applied'");
+            $q=$db->query("SELECT COUNT(*) FROM schema_migrations WHERE version='013_crm_core.sql' AND state='applied'");
             if((int)$q->fetchColumn()!==1) throw new \RuntimeException('schema not ready');
             return new JsonResponse(['status'=>'ready','database'=>'ready'],200,['Cache-Control'=>'no-store']);
         }catch(\Throwable){return new JsonResponse(['status'=>'not ready'],503,['Cache-Control'=>'no-store']);}
