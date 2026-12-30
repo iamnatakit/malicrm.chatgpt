@@ -6,9 +6,9 @@ final class CrmCoreRepository {
     // Identifiers are static, never supplied by callers.
     private const SPEC=[
         'leads'=>['table'=>'leads','fields'=>['name','email','status','customer_id','created_at'],'create'=>['name','email'],'edit'=>['name','email','status']],
-        'deals'=>['table'=>'deals','fields'=>['customer_id','title','amount','stage'],'create'=>['customer_id','title','amount','stage'],'edit'=>['title','amount','stage']],
-        'tasks'=>['table'=>'customer_tasks','fields'=>['customer_id','title','due_at','completed'],'create'=>['customer_id','title','due_at','completed'],'edit'=>['title','due_at','completed']],
-        'tickets'=>['table'=>'tickets','fields'=>['customer_id','subject','status'],'create'=>['customer_id','subject','status'],'edit'=>['subject','status']],
+        'deals'=>['table'=>'deals','fields'=>['customer_id','title','amount','stage','portal_visible'],'create'=>['customer_id','title','amount','stage','portal_visible'],'edit'=>['title','amount','stage','portal_visible']],
+        'tasks'=>['table'=>'customer_tasks','fields'=>['customer_id','title','due_at','completed','portal_visible'],'create'=>['customer_id','title','due_at','completed','portal_visible'],'edit'=>['title','due_at','completed','portal_visible']],
+        'tickets'=>['table'=>'tickets','fields'=>['customer_id','subject','status','portal_visible'],'create'=>['customer_id','subject','status','portal_visible'],'edit'=>['subject','status','portal_visible']],
     ];
     public function __construct(private PDO $db) {}
     private function spec(string $kind):array {return self::SPEC[$kind]??throw new CrmFailure(404,'Unknown resource');}
@@ -32,7 +32,7 @@ final class CrmCoreRepository {
                 case 'amount':if(!is_string($v)||!preg_match('/^(0|[1-9][0-9]{0,12})(\.[0-9]{1,2})?$/D',$v))throw new CrmFailure(400,'Amount must be a nonnegative decimal string');break;
                 case 'stage':if(!in_array($v,['new','proposal','won','lost'],true))throw new CrmFailure(400,'Invalid stage');break;
                 case 'status':if(!in_array($v,$kind==='leads'?['new','qualified','lost']:['open','closed'],true))throw new CrmFailure(400,'Invalid status');break;
-                case 'completed':if(!is_bool($v))throw new CrmFailure(400,'completed must be boolean');$v=$v?1:0;break;
+                case 'portal_visible':case 'completed':if(!is_bool($v))throw new CrmFailure(400,'Expected boolean');$v=$v?1:0;break;
                 case 'due_at':
                     if($v!==null){if(!is_string($v))throw new CrmFailure(400,'Invalid due date');
                     $date=\DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$v,new \DateTimeZone('UTC'));

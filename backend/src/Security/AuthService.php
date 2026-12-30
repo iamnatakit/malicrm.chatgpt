@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace App\Security;
 use PDO;
 final class AuthService {
-    public const PERMISSIONS=['crm.read','crm.write','marketing.manage','workflow.read','workflow.manage','mail.read'];
+    public const PERMISSIONS=['crm.read','crm.write','marketing.manage','workflow.read','workflow.manage','mail.read','users.manage'];
     public function __construct(private PDO $db) {}
     public function actor(string $authorization): ?array {
         if(!preg_match('/^Bearer ([a-f0-9]{64})$/D',$authorization,$m)) return null;

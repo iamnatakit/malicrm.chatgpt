@@ -41,8 +41,11 @@ jobs:
         working-directory: backend
       - run: composer install --no-interaction --prefer-dist
         working-directory: backend
-      - name: Fresh migration and repeat
+      - name: Migration 001-013, upgrade 014 and repeat
         run: |
+          mkdir -p /tmp/mali-schema-013
+          cp database/0{01,02,03,04,05,06,07,08,09,10,11,12,13}_*.sql /tmp/mali-schema-013/
+          MIGRATION_DIR=/tmp/mali-schema-013 php backend/bin/migrate.php
           php backend/bin/migrate.php
           php backend/bin/migrate.php
       - name: MySQL integration
@@ -50,6 +53,7 @@ jobs:
           php backend/tests/crm_integration.php
           php backend/tests/auth_integration.php
           php backend/tests/crm_core_integration.php
+          php backend/tests/portal_admin_integration.php
       - name: Development HTTP smoke
         run: |
           php -S 127.0.0.1:8080 -t backend/public backend/public/router.php > /tmp/mali-http.log 2>&1 &
@@ -59,6 +63,9 @@ jobs:
           curl --fail http://127.0.0.1:8080/workflows.html
           curl --fail http://127.0.0.1:8080/crm.html
           curl --fail http://127.0.0.1:8080/crm.js
+          for asset in portal.html portal.js admin.html admin.js crm.css; do curl --fail "http://127.0.0.1:8080/$asset" || exit 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/portal/overview)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/admin/accounts)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/crm/dashboard)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/crm/leads)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/customers)" = 401
