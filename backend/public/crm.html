@@ -8,7 +8,7 @@
 <section id="loginPanel" class="login card"><h1>เข้าสู่ระบบ</h1><p>บัญชีเจ้าหน้าที่ · CRM Workspace</p>
 <form id="login"><label>Tenant ID<input name="tenant_id" inputmode="numeric" pattern="[0-9]+" required></label><label>อีเมล<input type="email" name="email" autocomplete="username" required></label><label>รหัสผ่าน<input type="password" name="password" autocomplete="current-password" required></label><button class="primary" type="submit">เข้าสู่ระบบ</button></form></section>
 <section id="workspace" hidden>
-<nav id="nav" aria-label="CRM modules"><button data-view="dashboard" class="selected">ภาพรวม</button><button data-view="customers">ลูกค้า</button><button data-view="leads">Leads</button><button data-view="deals">Sales Pipeline</button><button data-view="tasks">Tasks</button><button data-view="tickets">Tickets</button></nav>
+<nav id="nav" aria-label="CRM modules"><button data-view="dashboard" class="selected">ภาพรวม</button><button data-view="customers">ลูกค้า</button><button data-view="leads">Leads</button><button data-view="deals">Sales Pipeline</button><button data-view="tasks">Tasks</button><button data-view="tickets">Tickets</button><a class="nav-link" href="/marketing.html">Marketing Studio</a></nav>
 <div class="heading"><div><h1 id="pageTitle">ภาพรวม</h1><p id="subtitle">ข้อมูลจากฐานข้อมูลขององค์กรคุณ</p></div><button id="refresh">รีเฟรช</button></div>
 <div id="metrics" class="metrics"></div>
 <section id="pipeline" class="card" hidden><h2>Sales Pipeline</h2><div id="stages" class="stages"></div></section>
