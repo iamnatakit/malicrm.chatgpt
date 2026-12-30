@@ -17,7 +17,7 @@ final class Policy {
         $p=$this->plan($t);return !$p||($p['status']==='active'&&($feature==='core'||(bool)($p[$feature]??false)));
     }
     public function permission(string $t,string $permission):bool {
-        if($permission==='billing.read')return true;
+        if(in_array($permission,['billing.read','privacy.manage','ops.read'],true))return true;
         $feature=match($permission){'marketing.manage','workflow.read','workflow.manage','mail.read'=>'marketing','inbox.manage'=>'inbox','commerce.manage'=>'commerce','ai.use','ai.manage'=>'ai',default=>'core'};
         return $this->allowed($t,$feature);
     }

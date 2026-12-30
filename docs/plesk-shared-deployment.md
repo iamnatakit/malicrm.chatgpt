@@ -16,3 +16,5 @@ Marketing simulation is optional and manually runnable from its UI. Plesk schedu
 
 ## Optional research
 Python sources and Docker Compose research profile remain available to developers, never required on Shared Plesk. CI explicitly tests the PHP-only path and separately tests the research adapter. Do not infer that CI validates the actual provider configuration.
+
+Phase 8: use the passing CI artifact from the PR (vendor and build-time composer.lock included). See [Enterprise readiness and UAT](r1-phase8-enterprise.md) for MFA enrollment, maintenance and restore rehearsal. Confirm OpenSSL extension and a private interactive CLI path for operator enrollment; do not expose enrollment or migration web endpoints.

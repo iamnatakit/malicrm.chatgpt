@@ -10,4 +10,5 @@ return [
     'MAIL_OPEN_TRACKING_ENABLED'=>'0',
     'MALI_SANDBOX_WEBHOOK_ENABLED'=>'0',
     'AI_MOCK_DRIVER'=>'php',
+    'MALI_REQUIRE_PRIVILEGED_MFA'=>'1', // Enroll privileged operators before enabling.
 ];

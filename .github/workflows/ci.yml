@@ -41,11 +41,11 @@ jobs:
         working-directory: backend
       - run: composer install --no-interaction --prefer-dist
         working-directory: backend
-      - name: Migration 001-017, upgrade 018 and repeat
+      - name: Migration 001-018, upgrade 019 and repeat
         run: |
-          mkdir -p /tmp/mali-schema-017
-          cp database/0{01,02,03,04,05,06,07,08,09,10,11,12,13,14,15,16,17}_*.sql /tmp/mali-schema-017/
-          MIGRATION_DIR=/tmp/mali-schema-017 php backend/bin/migrate.php
+          mkdir -p /tmp/mali-schema-018
+          cp database/0{01,02,03,04,05,06,07,08,09,10,11,12,13,14,15,16,17,18}_*.sql /tmp/mali-schema-018/
+          MIGRATION_DIR=/tmp/mali-schema-018 php backend/bin/migrate.php
           php backend/bin/migrate.php
           php backend/bin/migrate.php
       - name: MySQL integration
@@ -63,6 +63,8 @@ jobs:
           php backend/tests/ai_native.php
           php backend/tests/ai_mock_integration.php
           php backend/tests/saas_integration.php
+          php backend/tests/enterprise_integration.php
+          php backend/bin/maintenance.php --dry-run
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -85,7 +87,7 @@ jobs:
           curl --fail http://127.0.0.1:8080/workflows.html
           curl --fail http://127.0.0.1:8080/crm.html
           curl --fail http://127.0.0.1:8080/crm.js
-          for asset in portal.html portal.js admin.html admin.js marketing.html marketing.js sandbox.html sandbox.js ai.html ai.js saas.html saas.js crm.css; do curl --fail "http://127.0.0.1:8080/$asset" || exit 1; done
+          for asset in portal.html portal.js admin.html admin.js marketing.html marketing.js sandbox.html sandbox.js ai.html ai.js saas.html saas.js enterprise.html enterprise.js crm.css; do curl --fail "http://127.0.0.1:8080/$asset" || exit 1; done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/saas/platform/dashboard)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/ai-mock/analytics)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/sandbox/inbox/threads)" = 401
@@ -96,6 +98,51 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/crm/dashboard)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/crm/leads)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/customers)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/ops/overview)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/privacy/customers/1/consent)" = 401
+          curl -s -D - -o /dev/null http://127.0.0.1:8080/health | grep -i 'x-content-type-options: nosniff'
+      - name: Synthetic MySQL backup and restore rehearsal
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          dump=$(mktemp)
+          trap 'rm -f "$dump"' EXIT
+          chmod 600 "$dump"
+          docker exec -e MYSQL_PWD=ci-only-root "$MYSQL_CONTAINER" mysqldump -uroot --single-transaction --no-tablespaces --set-gtid-purged=OFF malicrm > "$dump"
+          docker exec -e MYSQL_PWD=ci-only-root "$MYSQL_CONTAINER" mysql -uroot -e "CREATE DATABASE mali_restore; GRANT ALL ON mali_restore.* TO 'malicrm'@'%';"
+          docker exec -i -e MYSQL_PWD=ci-only-root "$MYSQL_CONTAINER" mysql -uroot mali_restore < "$dump"
+          for db in malicrm mali_restore; do
+            docker exec -e MYSQL_PWD=ci-only-root "$MYSQL_CONTAINER" mysql -uroot -N "$db" -e "SELECT COUNT(*) FROM accounts; SELECT COUNT(*) FROM privacy_requests; SELECT COUNT(*) FROM saas_invoices; SELECT COUNT(*) FROM schema_migrations WHERE state='applied';" > "/tmp/$db.counts"
+          done
+          diff /tmp/malicrm.counts /tmp/mali_restore.counts
+          DATABASE_DSN='mysql:host=127.0.0.1;port=3306;dbname=mali_restore;charset=utf8mb4' php backend/bin/migrate.php
+      - name: Composer dependency audit
+        working-directory: backend
+        run: composer audit --no-dev
+      - name: Build PHP-only deployment package
+        run: |
+          set -euo pipefail
+          composer install --working-dir=backend --no-dev --prefer-dist --optimize-autoloader --no-interaction
+          mkdir -p /tmp/mali-release/backend /tmp/mali-release/docs dist
+          cp -a backend/{bin,config,public,src,vendor,composer.json,composer.lock} /tmp/mali-release/backend/
+          cp -a database /tmp/mali-release/
+          cp docs/{plesk-shared-deployment,r1-phase8-enterprise}.md /tmp/mali-release/docs/
+          cp README.md LICENSE /tmp/mali-release/
+          rm -f /tmp/mali-release/backend/bin/issue-token.php /tmp/mali-release/backend/public/router.php
+          test ! -e /tmp/mali-release/backend/config/hosting.local.php
+          test -f /tmp/mali-release/backend/public/.htaccess
+          test -f /tmp/mali-release/backend/vendor/autoload.php
+          printf '%s\n' "$GITHUB_SHA" > /tmp/mali-release/BUILD_COMMIT.txt
+          (cd /tmp/mali-release && find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/mali-manifest && cp /tmp/mali-manifest SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt >/dev/null)
+          (cd /tmp/mali-release && zip -qr "$GITHUB_WORKSPACE/dist/MALICRM-Phase8-Plesk.zip" .)
+          (cd dist && sha256sum MALICRM-Phase8-Plesk.zip > MALICRM-Phase8-Plesk.zip.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MALICRM-Phase8-Plesk
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
   python:
     runs-on: ubuntu-latest
     steps:
