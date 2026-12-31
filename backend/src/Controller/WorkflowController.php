@@ -12,9 +12,9 @@ final class WorkflowController {
  public function execute(Request $r,string $action): JsonResponse {
   $db=new PDO(getenv('DATABASE_DSN'),getenv('DATABASE_USER'),getenv('DATABASE_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
   if(!preg_match('/^Bearer ([a-f0-9]{64})$/D',$r->headers->get('Authorization',''),$m))return new JsonResponse(['error'=>'unauthorized'],401);
-  $q=$db->prepare('SELECT a.tenant_id,a.role FROM accounts a JOIN access_tokens t ON t.account_id=a.id WHERE t.token_hash=? AND t.expires_at>UTC_TIMESTAMP() AND a.enabled=1');$q->execute([hash('sha256',$m[1])]);$a=$q->fetch(PDO::FETCH_ASSOC);
+  $auth=new \App\Security\AuthService($db);$a=$auth->actor($r->headers->get('Authorization',''));
   if(!$a)return new JsonResponse(['error'=>'unauthorized'],401);
-  if($a['role']!=='staff')return new JsonResponse(['error'=>'forbidden'],403);
+  if(!$auth->permits($a,'marketing.manage'))return new JsonResponse(['error'=>'forbidden'],403);
   $b=json_decode($r->getContent(),true);if(!is_array($b))return new JsonResponse(['error'=>'invalid input'],400);
   $tenant=(string)$a['tenant_id'];$s=new WorkflowScheduler($db);
   $str=static function(string $k)use($b):string{if(!is_string($b[$k]??null))throw new \InvalidArgumentException();return $b[$k];};

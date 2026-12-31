@@ -11,15 +11,9 @@ final class CrmController {
  private function db(): PDO {
   return new PDO(getenv('DATABASE_DSN'),getenv('DATABASE_USER'),getenv('DATABASE_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
  }
- private function actor(PDO $db, Request $r): ?array {
-  if (!preg_match('/^Bearer ([a-f0-9]{64})$/D',$r->headers->get('Authorization',''),$m)) return null;
-  $q=$db->prepare('SELECT a.id,a.tenant_id,a.customer_id,a.role FROM accounts a JOIN access_tokens t ON t.account_id=a.id WHERE t.token_hash=? AND t.expires_at>UTC_TIMESTAMP() AND a.enabled=1');
-  $q->execute([hash('sha256',$m[1])]);
-  return $q->fetch(PDO::FETCH_ASSOC) ?: null;
- }
  #[Route('/api/me/profile',methods:['GET','PATCH'])]
  public function profile(Request $r): JsonResponse {
-  $db=$this->db(); $a=$this->actor($db,$r);
+  $db=$this->db(); $a=(new \App\Security\AuthService($db))->actor($r->headers->get('Authorization',''));
   if (!$a) return new JsonResponse(['error'=>'unauthorized'],401);
   if ($a['role']!=='customer') return new JsonResponse(['error'=>'forbidden'],403);
   $repo=new CustomerProfileRepository($db);
@@ -34,9 +28,9 @@ final class CrmController {
  }
  #[Route('/api/leads',methods:['GET','POST'])]
  public function leads(Request $r): JsonResponse {
-  $db=$this->db(); $a=$this->actor($db,$r);
+  $db=$this->db(); $a=(new \App\Security\AuthService($db))->actor($r->headers->get('Authorization',''));
   if (!$a) return new JsonResponse(['error'=>'unauthorized'],401);
-  if ($a['role']!=='staff') return new JsonResponse(['error'=>'forbidden'],403);
+  if (!(new \App\Security\AuthService($db))->permits($a,$r->isMethod('GET')?'crm.read':'crm.write')) return new JsonResponse(['error'=>'forbidden'],403);
   $repo=new LeadRepository($db); $tenant=(string)$a['tenant_id'];
   if ($r->isMethod('GET')) return new JsonResponse($repo->list($tenant),200,['Cache-Control'=>'no-store']);
   $b=json_decode($r->getContent(),true);

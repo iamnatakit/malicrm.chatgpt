@@ -11,3 +11,5 @@
 *.key
 *.sql.gz
 /backups/
+
+/backend/config/hosting.local.php
