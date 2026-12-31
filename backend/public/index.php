@@ -3,6 +3,7 @@ require dirname(__DIR__).'/config/hosting.php';
 require dirname(__DIR__).'/vendor/autoload.php';
 $kernel = new App\Kernel($_SERVER['APP_ENV'] ?? 'prod', false);
 $request = Symfony\Component\HttpFoundation\Request::createFromGlobals();
+\App\Security\WorkspaceSession::bridge($request);
 $response = $kernel->handle($request);
 $response->headers->set('X-Content-Type-Options','nosniff');
 $response->headers->set('X-Frame-Options','DENY');

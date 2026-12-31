@@ -82,6 +82,8 @@ jobs:
           php backend/tests/ai_mock_integration.php
           php backend/tests/saas_integration.php
           php backend/tests/enterprise_integration.php
+          WORKSPACE_HTTP_FIXTURE=/tmp/mali-workspace-fixture.json php backend/tests/workspace_integration.php
+          for f in backend/public/*.js; do node --check "$f"; done
           php backend/bin/maintenance.php --dry-run
       - uses: actions/setup-python@v5
         with:
@@ -105,7 +107,7 @@ jobs:
           curl --fail http://127.0.0.1:8080/workflows.html
           curl --fail http://127.0.0.1:8080/crm.html
           curl --fail http://127.0.0.1:8080/crm.js
-          for asset in portal.html portal.js admin.html admin.js marketing.html marketing.js sandbox.html sandbox.js ai.html ai.js saas.html saas.js enterprise.html enterprise.js crm.css; do curl --fail "http://127.0.0.1:8080/$asset" || exit 1; done
+          for asset in portal.html portal.js admin.html admin.js marketing.html marketing.js sandbox.html sandbox.js ai.html ai.js saas.html saas.js enterprise.html enterprise.js crm.css workspace.html workspace.js workspace-home.js workspace.css workflows.js mail-monitoring.html mail-monitoring.js; do curl --fail "http://127.0.0.1:8080/$asset" || exit 1; done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/saas/platform/dashboard)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/ai-mock/analytics)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/sandbox/inbox/threads)" = 401
@@ -118,6 +120,15 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/customers)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/ops/overview)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/privacy/customers/1/consent)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)" = 302
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/auth/session)" = 401
+          curl --fail -s -c /tmp/mali-workspace-cookies -H 'X-Mali-Workspace: 1' -H 'Content-Type: application/json' --data-binary @/tmp/mali-workspace-fixture.json http://127.0.0.1:8080/api/auth/workspace/login > /tmp/mali-workspace-login.json
+          php -r '$v=json_decode(file_get_contents("/tmp/mali-workspace-login.json"),true); if(empty($v["ok"])||isset($v["token"])) exit(1);'
+          for path in auth/session workspace/dashboard crm/dashboard workspace/search?q=Workspace; do curl --fail -s -b /tmp/mali-workspace-cookies -H 'X-Mali-Workspace: 1' "http://127.0.0.1:8080/api/$path" >/dev/null; done
+          test "$(curl -s -b /tmp/mali-workspace-cookies -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/auth/session)" = 401
+          test "$(curl -s -b /tmp/mali-workspace-cookies -H 'X-Mali-Workspace: 1' -H 'Origin: https://invalid.example' -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/auth/session)" = 401
+          curl --fail -s -b /tmp/mali-workspace-cookies -H 'X-Mali-Workspace: 1' -X POST http://127.0.0.1:8080/api/auth/logout >/dev/null
+          test "$(curl -s -b /tmp/mali-workspace-cookies -H 'X-Mali-Workspace: 1' -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/auth/session)" = 401
           curl -s -D - -o /dev/null http://127.0.0.1:8080/health | grep -i 'x-content-type-options: nosniff'
       - name: Synthetic MySQL backup and restore rehearsal
         env:
@@ -145,7 +156,7 @@ jobs:
           mkdir -p /tmp/mali-release/backend /tmp/mali-release/docs dist
           cp -a backend/{bin,config,public,src,vendor,composer.json,composer.lock} /tmp/mali-release/backend/
           cp -a database /tmp/mali-release/
-          cp docs/{plesk-shared-deployment,r1-phase8-enterprise,r1-phase9-staging-runbook}.md docs/r1-phase9-uat-cases.csv /tmp/mali-release/docs/
+          cp docs/{plesk-shared-deployment,r1-phase8-enterprise,r1-phase9-staging-runbook}.md docs/r1-phase9-uat-cases.csv docs/r1-phase10-workspace.md /tmp/mali-release/docs/
           cp README.md LICENSE /tmp/mali-release/
           rm -f /tmp/mali-release/backend/bin/issue-token.php /tmp/mali-release/backend/public/router.php
           test ! -e /tmp/mali-release/backend/config/hosting.local.php
@@ -153,11 +164,11 @@ jobs:
           test -f /tmp/mali-release/backend/vendor/autoload.php
           printf '%s\n' "$GITHUB_SHA" > /tmp/mali-release/BUILD_COMMIT.txt
           (cd /tmp/mali-release && find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/mali-manifest && cp /tmp/mali-manifest SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt >/dev/null)
-          (cd /tmp/mali-release && zip -qr "$GITHUB_WORKSPACE/dist/MALICRM-Phase9-Plesk.zip" .)
-          (cd dist && sha256sum MALICRM-Phase9-Plesk.zip > MALICRM-Phase9-Plesk.zip.sha256)
+          (cd /tmp/mali-release && zip -qr "$GITHUB_WORKSPACE/dist/MALICRM-Phase10-Plesk.zip" .)
+          (cd dist && sha256sum MALICRM-Phase10-Plesk.zip > MALICRM-Phase10-Plesk.zip.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: MALICRM-Phase9-Plesk
+          name: MALICRM-Phase10-Plesk
           path: dist/
           retention-days: 30
           if-no-files-found: error
