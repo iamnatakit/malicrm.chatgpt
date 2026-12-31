@@ -1,0 +1,2 @@
+# CRM foundation
+Apply database/002_crm.sql after 001_identity.sql on a development database. For an existing database apply manually; Docker initialization only runs on a new volume. Repository methods are not public endpoints. Authentication and staff authorization must be wired before exposing them. Integration tests require TEST_DSN, TEST_DB_USER and TEST_DB_PASSWORD on an isolated test database with both schemas applied. No production readiness claim.

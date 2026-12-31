@@ -1,0 +1,2 @@
+# Outbound integration
+DeliveryWorker now prepares multipart HTML/plain text and Message-ID within the claim transaction. Open pixel is opt-in via MAIL_OPEN_TRACKING_ENABLED=1; default off. Global delivery remains off unless explicitly enabled. Click rewriting, mailbox adapter, DSN parser, global quota and production tests remain pending. No real email sent. Existing sending state reconciliation remains manual.

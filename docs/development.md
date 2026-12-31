@@ -1,0 +1,2 @@
+# Development only
+Copy .env.example to .env and set unique secrets locally. Run docker compose up --build and curl http://localhost:8080/health. PHP built-in server is for development only. MySQL initialization runs on fresh volumes only. No customer endpoints are exposed until authenticated ownership enforcement is implemented. Run php backend/tests/ownership.php and cd ai-service && python -m unittest. Production Plesk deployment, mail delivery, AI gateway, authentication, full CRM and integration tests remain pending.

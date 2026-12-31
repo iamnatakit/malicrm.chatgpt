@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<title>MALI CRM | Sales Workspace</title><link rel="stylesheet" href="/crm.css"><script defer src="/crm.js"></script></head>
+<body>
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">M</span><span>MALI CRM <small>Sales workspace</small></span></div><button id="logout" hidden>ออกจากระบบ</button></header>
+<main>
+<section id="loginPanel" class="login card"><h1>เข้าสู่ระบบ</h1><p>บัญชีเจ้าหน้าที่ · CRM Workspace</p>
+<form id="login"><label>Tenant ID<input name="tenant_id" inputmode="numeric" pattern="[0-9]+" required></label><label>อีเมล<input type="email" name="email" autocomplete="username" required></label><label>รหัสผ่าน<input type="password" name="password" autocomplete="current-password" required></label><label>รหัส MFA (ถ้าเปิดใช้)<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label><button class="primary" type="submit">เข้าสู่ระบบ</button></form></section>
+<section id="workspace" hidden>
+<nav id="nav" aria-label="CRM modules"><button data-view="dashboard" class="selected">ภาพรวม</button><button data-view="customers">ลูกค้า</button><button data-view="leads">Leads</button><button data-view="deals">Sales Pipeline</button><button data-view="tasks">Tasks</button><button data-view="tickets">Tickets</button><a class="nav-link" href="/marketing.html">Marketing Studio</a></nav>
+<div class="heading"><div><h1 id="pageTitle">ภาพรวม</h1><p id="subtitle">ข้อมูลจากฐานข้อมูลขององค์กรคุณ</p></div><button id="refresh">รีเฟรช</button></div>
+<div id="metrics" class="metrics"></div>
+<section id="pipeline" class="card" hidden><h2>Sales Pipeline</h2><div id="stages" class="stages"></div></section>
+<section id="listing" class="card" hidden><div class="heading"><h2 id="listTitle">รายการ</h2><button id="new" class="primary">เพิ่มรายการ</button></div><form id="editor" hidden><div id="fields" class="fields"></div><div class="actions"><button class="primary" type="submit">บันทึก</button><button type="button" id="cancel">ยกเลิก</button></div></form><div class="table-scroll"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><button id="more" hidden>โหลดเพิ่มเติม</button></section>
+<section id="detail" class="card" hidden><div class="heading"><h2>Customer 360°</h2><button id="closeDetail">ปิด</button></div><div id="detailBody"></div></section>
+</section>
+<p id="status" role="status" aria-live="polite"></p>
+</main><footer>Development workspace · ข้อมูลจริงเมื่อเชื่อมต่อฐานข้อมูลและเข้าสู่ระบบ · <a href="/portal.html">Customer Portal</a> · <a href="/admin.html">Tenant Admin</a> · <a href="/sandbox.html">Omnichannel &amp; Commerce Sandbox</a> · <a href="/ai.html">AI Studio</a> · <a href="/saas.html">SaaS &amp; Billing</a></footer>
+</body></html>

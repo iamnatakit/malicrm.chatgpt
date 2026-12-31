@@ -1,0 +1,29 @@
+# Phase 8 — Enterprise readiness candidate (not production approval)
+
+## Architecture and regression scope
+Phase 1 identity/RBAC and mail quarantine, Phase 2 CRM, Phase 3 portal/admin, Phase 4 marketing simulation, Phase 5 sandbox channels/orders, Phase 6 PHP mock AI, Phase 7 sandbox SaaS/billing remain in place. CI runs existing integration suites plus Phase 8. No live integrations or real payments. PHP 8.4/MySQL 8.4 reference environment, Symfony, Composer vendor. Python research adapter is optional CI only, excluded from deployment. No Node, Docker, Redis or persistent worker at runtime.
+
+## Security
+Migration 019 adds encrypted TOTP (AES-256-GCM under APP_SECRET-derived key), 30-second SHA1/6-digit code, +/-1 step, replay protection via transactional last_step. Existing rate limit protects password and OTP. MFA sessions have a separate marker and logout cascades. Enrolled accounts require MFA; `MALI_REQUIRE_PRIVILEGED_MFA=1` additionally blocks platform admins and users.manage accounts without enrollment or MFA session. Existing unverified tokens are rejected. Set a strong random APP_SECRET; keep key in encrypted separate backup, never rotate blindly (re-enroll all MFA accounts if lost/changed). Use accurate server/authenticator clocks.
+Trusted hosting operator: run `php backend/bin/mfa.php enroll ACCOUNT_ID` in a private interactive terminal; manually enter Base32 secret in authenticator and confirm. Do not capture output in logs. Wait one step after enrollment before login. `reset ACCOUNT_ID` is trusted recovery only, verify identity out of band, then re-enroll; sessions revoked. Hosting without terminal requires provider-assisted private enrollment, not a scheduled task or web endpoint. Enable privileged requirement after enrolling administrators; sample config enables it. No SMS, recovery codes, self-service enrollment or SSO. Review CLI access. Development token script excluded from ZIP. Basic response headers added; full CSP, HTTPS/HSTS and proxy configuration require staging checks. No penetration test or external security certification.
+
+## Privacy / operational controls
+`/enterprise.html` offers email-marketing consent history and withdrawal; only identity-linked customer can grant, staff with privacy.manage may withdraw. Suppression always takes precedence even on a later grant; reactivation requires separately reviewed operator procedure. Consent history limited to latest 100 events. Authenticated customer may use privacy endpoints during subscription suspension. Requests (access/correction/erasure/restriction/portability/objection) are tracked open → reviewing → closed; staff closes after manual review, no automatic deletion/export, legal verification, deadlines or compliance certification. Audit actor recorded. Restrict access to privacy.manage explicitly; ops.read provides tenant-scoped queue/AI/handoff/privacy counts and integration flags. No alerting service provisioned. `php backend/bin/maintenance.php --dry-run` reports expired tokens and rate-limit windows; `--apply` deletes only those in bounded batches (up to 1000 per table per run), no business data deletion. Index additions target token expiry and AI time counts; verify query plans and load with realistic staging datasets.
+
+## Backup / rollback
+CI uses synthetic MySQL data, transactional dump into temporary file, restore to separate database, compare selected row counts and rerun checksum-aware migrations. No dump artifact. Before hosting migration: export existing DB via Plesk, encrypt backup and copy privately off host, backup code/config and APP_SECRET separately. Verify restoration into isolated DB with same version and synthetic UAT. Stop writes before migration; if interrupted or rollback needed, do not edit migration journal, restore verified matching DB + release together. Establish RPO/RTO based on business needs, validate with timed restore. Do not import CI data into production.
+
+## Deployment package and release gate
+Actions builds PHP-only ZIP with vendor, build-time composer.lock, migration files, configuration example, docs, SHA256 manifest and commit ID. Lock generated during CI (not committed); exact artifact preserves dependencies but rebuilds may resolve different versions until lock reviewed and committed. No secrets, DB dumps, tests, research service or dev router. Download exact passing Actions artifact, verify checksum, unzip outside document root; set root to backend/public. Follow Plesk deployment guide. Do not expose config/vendor/database. No live deploy. Explicitly retain mail, tracking, webhook OFF and AI php; billing simulated only.
+
+## UAT checklist (real staging validation pending)
+- [ ] Confirm provider PHP 8.4 web/CLI, ext openssl/pdo_mysql/intl, MySQL compatibility, correct root, TLS, Authorization forwarding, private writable Symfony cache/log location.
+- [ ] Restore backup, migrate 001–019 cleanly and rerun; confirm /ready. Verify private paths return 404/403.
+- [ ] Test staff/customer access and cross-tenant rejection, MFA enrollment, replay/invalid OTP, recovery, token logout, role changes.
+- [ ] CRM lead conversion, customer portal private records, staff admin audit.
+- [ ] Marketing consent withdrawal blocks simulated jobs; request status audited; no real email.
+- [ ] Sandbox inbox/channel messages and order; webhook OFF; no real provider.
+- [ ] PHP-only AI mock and quotas; no HTTP calls; SaaS plan, tenant suspension, feature entitlement and sandbox invoices.
+- [ ] Tenant monitoring, expired-token cleanup dry run, restore rehearsal with measured RPO/RTO; load and responsiveness at agreed concurrency.
+- [ ] Dependency lock review, secret scanning, security review, privacy policy and manual request process, user acceptance.
+- [ ] Separate authorization before merging/releasing or enabling any real service/payment.

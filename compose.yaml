@@ -1,0 +1,45 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: malicrm
+      MYSQL_USER: malicrm
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    profiles: ["research"]
+    image: redis:7
+  ai-service:
+    profiles: ["research"]
+    build: ./ai-service
+    environment:
+      AI_MOCK_INTERNAL_KEY: ${AI_MOCK_INTERNAL_KEY:-}
+  backend:
+    build: ./backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./database:/database:ro
+    environment:
+      APP_SECRET: ${APP_SECRET:?required}
+      APP_ENV: prod
+      MIGRATION_DIR: /database
+      MAIL_DELIVERY_ENABLED: "0"
+      AI_MOCK_DRIVER: ${AI_MOCK_DRIVER:-php}
+      AI_MOCK_URL: http://ai-service:8090/simulate
+      AI_MOCK_INTERNAL_KEY: ${AI_MOCK_INTERNAL_KEY:-}
+      DATABASE_DSN: mysql:host=mysql;dbname=malicrm;charset=utf8mb4
+      DATABASE_USER: malicrm
+      DATABASE_PASSWORD: ${MYSQL_PASSWORD:?required}
+    ports:
+      - "127.0.0.1:8080:8080"
+volumes:
+  mysql_data:
